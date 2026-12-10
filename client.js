@@ -44,6 +44,16 @@ window.__ModuleLoader__.load({
 		const MAX_TEXT = 8000;
 
 		/**
+		 * Longest library the host scans in one assembly.
+		 *
+		 * The host bounds its own scan so a hand-edited document cannot make
+		 * every model step walk an unbounded list. Mirroring the bound here keeps
+		 * the picker's default ticks honest: an entry past it is never injected,
+		 * so it must not show as ticked on a fresh chat either.
+		 */
+		const MAX_LIBRARY = 500;
+
+		/**
 		 * Object keys a value must never be used as.
 		 *
 		 * A session id is the only caller-supplied string that reaches a settings
@@ -262,14 +272,15 @@ window.__ModuleLoader__.load({
 		 * `IconCheckOutline` glyph in `--dsw-alias-label-primary` pinned to the
 		 * trailing edge.
 		 *
-		 * Every colour is an alias token and every size an `--dsw-font-*` or
-		 * `--dsw-radius-*` token, so light and dark need no separate rules.
+		 * Every colour is an alias token and every radius a `--dsw-radius-*`
+		 * token, so light and dark need no separate rules.
 		 */
 		const STYLES = [
 			// --- composer picker -------------------------------------------------
 			'.dshPromptLib_anchor{min-width:0;display:inline-flex}',
 			`.dshPromptLib_trigger{border-radius:var(--dsw-radius-sm);min-width:0;max-width:220px;height:28px;color:var(--dsw-alias-label-secondary);cursor:pointer;background:0 0;border:none;outline:none;align-items:center;gap:4px;padding:0 4px 0 8px;font-size:13px;font-weight:400;line-height:20px;display:inline-flex;font-family:inherit}`,
-			`.dshPromptLib_trigger:hover,.dshPromptLib_trigger[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover)}`,
+			`.dshPromptLib_trigger[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover)}`,
+			'@media (hover:hover){.dshPromptLib_trigger:hover{background:var(--dsw-alias-interactive-bg-hover)}}',
 			`.dshPromptLib_trigger:focus-visible{box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary))}`,
 			// Nothing ticked: the icon and label drop to the same muted tier the
 			// model control gives its effort value. Ticked, they stay secondary.
@@ -277,6 +288,10 @@ window.__ModuleLoader__.load({
 			'.dshPromptLib_triggerIcon{flex:none;display:inline-flex;align-items:center}',
 			'.dshPromptLib_triggerIcon svg{width:16px;height:16px}',
 			'.dshPromptLib_triggerLabel{text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow:hidden}',
+			// Narrow composer: the mode controls collapse to their glyphs, so this
+			// label yields the same way instead of squeezing the sibling controls.
+			// The composer row is an inline-size container, so the query needs no name.
+			'@container (max-width:460px){.dshPromptLib_triggerLabel{display:none}}',
 			`.dshPromptLib_badge{color:var(--dsw-alias-label-caption);border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-interactive-bg-hover);padding:0 5px;font-size:11px;font-weight:500;line-height:16px;font-variant-numeric:tabular-nums;flex:none}`,
 			`.dshPromptLib_chevron{color:var(--dsw-alias-label-caption);transition:transform .12s;flex:none;display:inline-flex}`,
 			`.dshPromptLib_chevronOpen{transform:rotate(180deg)}`,
@@ -297,20 +312,26 @@ window.__ModuleLoader__.load({
 			// resets `display` and `flex-direction` because the card is a column
 			// flex container and would otherwise stack the two.
 			'.dshPromptLib_searchRow{position:relative;flex-shrink:0;margin:2px 0 3px;flex-direction:row;display:flex}',
-			'.dshPromptLib_search{border-radius:var(--dsw-radius-md);box-sizing:border-box;width:100%;height:32px;background:0 0;border:.5px solid var(--dsw-alias-border-l4);align-items:center;gap:6px;padding:0 7px;display:flex}',
+			'.dshPromptLib_search{border-radius:var(--dsw-radius-md);box-sizing:border-box;width:100%;height:auto;background:0 0;border:.5px solid transparent;align-items:center;gap:6px;padding:5px 7px;display:flex}',
 			'.dshPromptLib_search:focus-within{border-color:var(--dsw-alias-state-business-primary)}',
 			'.dshPromptLib_searchWithQuery{padding-right:34px}',
 			'.dshPromptLib_searchIcon{color:var(--dsw-alias-label-tertiary);flex:none;display:inline-flex}',
 			'.dshPromptLib_searchIcon svg{width:14px;height:14px}',
 			'.dshPromptLib_searchInput{flex:1;min-width:0;border:none;outline:none;background:0 0;font-family:inherit;font-size:12px;line-height:normal;color:var(--dsw-alias-label-primary);padding:0}',
 			'.dshPromptLib_searchInput::placeholder{color:var(--dsw-alias-label-caption)}',
+			// A coarse pointer is a touch screen, where a field under 16px makes
+			// the browser zoom the whole page on focus. The shipped menus raise
+			// their inputs the same way.
+			'@media (pointer:coarse){.dshPromptLib_searchInput{font-size:16px}}',
 			`.dshPromptLib_searchClear{color:var(--dsw-alias-label-secondary);cursor:pointer;background:0 0;border:none;corner-shape:round;border-radius:50%;justify-content:center;align-items:center;width:24px;height:24px;padding:0;display:inline-flex;position:absolute;top:50%;right:4px;transform:translateY(-50%)}`,
-			`.dshPromptLib_searchClear:hover{background:var(--dsw-alias-interactive-bg-hover)}`,
+			'@media (hover:hover){.dshPromptLib_searchClear:hover{background:var(--dsw-alias-interactive-bg-hover)}}',
+			'.dshPromptLib_searchClear:focus-visible{background:var(--dsw-alias-interactive-bg-hover)}',
 			'.dshPromptLib_searchClear svg{width:14px;height:14px}',
 			'.dshPromptLib_viewport{flex-direction:column;min-height:0;display:flex}',
 			'.dshPromptLib_list{max-height:min(320px,50vh);overflow-y:auto;padding:0;margin:0;list-style:none}',
 			`.dshPromptLib_option{box-sizing:border-box;border-radius:var(--dsw-radius-md);width:100%;min-height:34px;color:inherit;text-align:left;cursor:pointer;background:0 0;border:none;outline:none;align-items:center;gap:6px;padding:5px 7px;font-size:13px;line-height:20px;display:flex}`,
-			`.dshPromptLib_option:hover,.dshPromptLib_option:focus-visible{background:var(--dsw-alias-interactive-bg-hover)}`,
+			`.dshPromptLib_option:focus-visible{background:var(--dsw-alias-interactive-bg-hover)}`,
+			'@media (hover:hover){.dshPromptLib_option:hover{background:var(--dsw-alias-interactive-bg-hover)}}',
 			'.dshPromptLib_optionCopy{flex-direction:column;flex:1;min-width:0;display:flex}',
 			'.dshPromptLib_optionTitle{color:var(--dsw-alias-label-primary);text-overflow:ellipsis;white-space:nowrap;overflow:hidden}',
 			'.dshPromptLib_optionPreview{color:var(--dsw-alias-label-tertiary);text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:18px;overflow:hidden}',
@@ -318,7 +339,8 @@ window.__ModuleLoader__.load({
 			'.dshPromptLib_optionCheck svg{width:14px;height:14px}',
 			`.dshPromptLib_panelFooter{border-top:.5px solid var(--dsw-alias-border-l2);margin-top:3px;padding-top:3px;flex-direction:column;flex:none;display:flex}`,
 			`.dshPromptLib_linkButton{border-radius:var(--dsw-radius-md);min-width:100%;height:34px;color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;cursor:pointer;background:0 0;border:none;text-align:left;align-items:center;padding:0 8px;display:flex}`,
-			`.dshPromptLib_linkButton:hover,.dshPromptLib_linkButton:focus-visible{background:var(--dsw-alias-interactive-bg-hover)}`,
+			`.dshPromptLib_linkButton:focus-visible{background:var(--dsw-alias-interactive-bg-hover)}`,
+			'@media (hover:hover){.dshPromptLib_linkButton:hover{background:var(--dsw-alias-interactive-bg-hover)}}',
 			'.dshPromptLib_linkButton:disabled{opacity:.4;cursor:default}',
 			`.dshPromptLib_note{color:var(--dsw-alias-label-tertiary);padding:8px;font-size:12px;line-height:18px}`,
 			'.dshPromptLib_noteWarn{color:var(--dsw-alias-state-warn-label)}',
@@ -366,10 +388,10 @@ window.__ModuleLoader__.load({
 			'.dshPromptLib_primaryButton,.dshPromptLib_secondaryButton{box-sizing:border-box;border-radius:var(--dsw-radius-md);height:36px;font:inherit;cursor:pointer;border:none;justify-content:center;align-items:center;gap:4px;padding:0 14px;font-size:14px;line-height:22px;display:inline-flex}',
 			'.dshPromptLib_dangerButton{box-sizing:border-box;border-radius:var(--dsw-radius-md);height:36px;color:var(--dsw-alias-state-error-primary);font:inherit;cursor:pointer;background:0 0;border:none;justify-content:center;align-items:center;padding:0 14px;font-size:14px;line-height:22px;display:inline-flex}',
 			'.dshPromptLib_primaryButton{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground)}',
-			'.dshPromptLib_primaryButton:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}',
+			'@media (hover:hover){.dshPromptLib_primaryButton:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}}',
 			'.dshPromptLib_secondaryButton{border:.5px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);background:0 0}',
-			'.dshPromptLib_secondaryButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
-			'.dshPromptLib_dangerButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}',
+			'@media (hover:hover){.dshPromptLib_secondaryButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}',
+			'@media (hover:hover){.dshPromptLib_dangerButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}}',
 			// An action sitting in a row — a prompt's Edit/Delete pair or the heading's
 			// controls — is the compact variant, exactly as shipped. Both selectors
 			// stay scoped: the Models page scopes its own copy of this rule the same
@@ -401,7 +423,7 @@ window.__ModuleLoader__.load({
 			// `IconTrashOutlineRegular` glyph in the tertiary tint that turns red —
 			// icon and fill together — on hover.
 			'.dshPromptLib_deleteButton{box-sizing:border-box;border-radius:var(--dsw-radius-sm);width:28px;height:28px;color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:none;justify-content:center;align-items:center;display:inline-flex;flex:none}',
-			'.dshPromptLib_deleteButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary)}',
+			'@media (hover:hover){.dshPromptLib_deleteButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary)}}',
 			'.dshPromptLib_deleteButton:disabled{cursor:default;opacity:.4}',
 			'.dshPromptLib_deleteButton:focus-visible{box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline:none}',
 			'.dshPromptLib_error{color:var(--dsw-alias-state-error-primary);margin:0;font-size:12px;line-height:18px}',
@@ -454,7 +476,10 @@ window.__ModuleLoader__.load({
 		 * @returns the default prompts' ids, in library order.
 		 */
 		function defaultIds(prompts) {
-			return prompts.filter((prompt) => prompt.byDefault === true).map((prompt) => prompt.id);
+			return prompts
+				.slice(0, MAX_LIBRARY)
+				.filter((prompt) => prompt.byDefault === true)
+				.map((prompt) => prompt.id);
 		}
 
 		/**
@@ -764,16 +789,21 @@ window.__ModuleLoader__.load({
 			}, [root, panel, open, setOpen]);
 		}
 
-		/** Closes the picker on Escape, the way the built-in shell menus do. */
-		function useDismissOnEscape(open, setOpen) {
+		/**
+		 * Closes the picker on Escape, the way the built-in shell menus do.
+		 *
+		 * @param open - whether the panel is showing.
+		 * @param onEscape - what closing does, including where focus goes.
+		 */
+		function useDismissOnEscape(open, onEscape) {
 			React.useEffect(() => {
 				if (!open) return;
 				const onKeyDown = (event) => {
-					if (event.key === 'Escape') setOpen(false);
+					if (event.key === 'Escape') onEscape();
 				};
 				document.addEventListener('keydown', onKeyDown);
 				return () => document.removeEventListener('keydown', onKeyDown);
-			}, [open, setOpen]);
+			}, [open, onEscape]);
 		}
 
 		/**
@@ -829,18 +859,22 @@ window.__ModuleLoader__.load({
 		const PANEL_MARGIN = 12;
 
 		/**
-		 * The picker trigger's stacked-list glyph.
+		 * The prompts glyph: the picker trigger's stacked list, reused as the
+		 * Settings section icon.
 		 *
-		 * Hairline strokes rather than filled bars: the reference control draws
-		 * three lines over a 16px box, so the 14px render is 0.9px — the same
-		 * `IconFlatListOutlineRegular` weight the shell's own small glyphs use.
+		 * Hairline strokes rather than filled bars: three lines over a 16px box
+		 * at 1px, the same weight the shell's own small glyphs use.
+		 *
+		 * @param options - icon props from the slot owner or the trigger.
+		 * @param options.size - square edge in pixels; 16 matches the composer
+		 *   trigger and the Settings navigation row.
 		 */
-		function PromptsGlyph() {
+		function PromptsGlyph({ size = 16 } = {}) {
 			return h(
 				'svg',
 				{
-					width: 16,
-					height: 16,
+					width: size,
+					height: size,
 					viewBox: '0 0 16 16',
 					fill: 'none',
 					stroke: 'currentColor',
@@ -850,6 +884,20 @@ window.__ModuleLoader__.load({
 				},
 				h('path', { d: 'M2.4 4.2h11.2M2.4 8h11.2M2.4 11.8h6.4' }),
 			);
+		}
+
+		/**
+		 * Settings navigation glyph for the Prompts section.
+		 *
+		 * The `settings.section.icon` slot passes the requested edge and the
+		 * selected state; the glyph inherits `currentColor`, so selection is
+		 * carried by the shell's own nav row and needs no extra rule here.
+		 *
+		 * @param options - icon owner props.
+		 * @param options.size - requested square edge in pixels.
+		 */
+		function PromptsSectionIcon({ size = 16 } = {}) {
+			return h(PromptsGlyph, { size });
 		}
 
 		/** The search field's leading glyph, matching `IconSearchOutlineRegular`. */
@@ -962,6 +1010,7 @@ window.__ModuleLoader__.load({
 			const [open, setOpen] = React.useState(false);
 			const [search, setSearch] = React.useState('');
 			const rootRef = React.useRef(null);
+			const triggerRef = React.useRef(null);
 			const panelRef = React.useRef(null);
 			const searchRef = React.useRef(null);
 			/** Whether the panel was open on the previous run, for the focus edge. */
@@ -974,7 +1023,14 @@ window.__ModuleLoader__.load({
 				margin: PANEL_MARGIN,
 			});
 			useDismissOnOutsidePointer(rootRef, panelRef, open, setOpen);
-			useDismissOnEscape(open, setOpen);
+			// Escape returns the keyboard to the control that opened the panel: the
+			// search field unmounts with it, and focus would otherwise fall to the
+			// document body with nothing to continue from.
+			const closeOnEscape = React.useCallback(() => {
+				setOpen(false);
+				triggerRef.current?.focus();
+			}, []);
+			useDismissOnEscape(open, closeOnEscape);
 
 			// The count has to be right on first paint, so the library is read as
 			// soon as the control mounts; every open re-reads as well, because the
@@ -1097,6 +1153,7 @@ window.__ModuleLoader__.load({
 				h(
 					'button',
 					{
+						ref: triggerRef,
 						type: 'button',
 						className: `${css.trigger}${triggerFace}`,
 						'aria-haspopup': 'dialog',
@@ -1108,7 +1165,7 @@ window.__ModuleLoader__.load({
 						// move the caret off it.
 						onMouseDown: (event) => event.preventDefault(),
 					},
-					h('span', { className: css.triggerIcon }, h(PromptsGlyph, null)),
+					h('span', { className: css.triggerIcon }, h(PromptsGlyph)),
 					h('span', { className: css.triggerLabel }, triggerLabel),
 					count === 0 ? null : h('span', { className: css.badge }, String(count)),
 					h(
@@ -1136,6 +1193,12 @@ window.__ModuleLoader__.load({
 								{
 									ref: panelRef,
 									className: css.panel,
+									// The panel is portalled beside the composer, so macOS
+									// Desktop no longer subtracts it from the window-drag
+									// region automatically. Excluding its visible box keeps
+									// clicks on the card from dragging the window when the
+									// panel reaches a header row in a short window.
+									'data-window-drag-exclude': '',
 									// Marks this as a menu material surface, which is what
 									// lets the theme supply the surface's border stroke.
 									'data-menu-material': 'translucent',
@@ -1734,6 +1797,21 @@ window.__ModuleLoader__.load({
 							inject: () => ({ store }),
 						},
 						PromptsSection,
+					),
+				);
+
+				// The section's navigation glyph: the same stacked list as the
+				// composer control, addressed by the section id. The shell owns
+				// the nav row and falls back to its generic gear when a section
+				// registers no icon, so this only replaces that fallback.
+				ctx.slots.inject('settings.section.icon', () =>
+					ctx.slots.register(
+						{
+							name: 'settings.section.icon',
+							id: 'prompts',
+							order: 25,
+						},
+						PromptsSectionIcon,
 					),
 				);
 

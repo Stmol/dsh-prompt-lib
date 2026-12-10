@@ -216,7 +216,7 @@ test('apply registers one variable and one context, never a system-prompt sectio
 	assert.deepEqual(calls.section, []);
 	assert.deepEqual(calls.variable.map(([name]) => name), ['prompt_lib_user_prompts']);
 	assert.deepEqual(calls.context, [
-		{ name: 'prompt-lib:user-prompts', order: 200, text: '{{prompt_lib_user_prompts}}' },
+		{ name: 'prompt-lib:user-prompts', order: 220, text: '{{prompt_lib_user_prompts}}' },
 	]);
 	// Both optional services are requested through `inject`, so a composition
 	// without them still loads.

@@ -72,11 +72,14 @@ const inject = ['systemPrompt'];
 
 /**
  * Runtime-context placement. The repository's own contexts are the dynamic
- * per-session facts, ordered ascending: sandbox policy (110), approval policy
- * (115), subagent delegation (120). User prompts are the same kind of fact and
- * should have the last word, so this sits after all of them.
+ * per-session facts, ordered ascending: working directory (100), sandbox policy
+ * (110), approval policy (115), subagent delegation (120), harness source (200),
+ * web surface (210). User prompts are the same kind of fact and should have the
+ * last word, so this sits after every order the installed runtime allocates.
+ * `getContextOrder()` only accepts the host's own names, so an external
+ * contribution has to spell the number out.
  */
-const CONTEXT_ORDER = 200;
+const CONTEXT_ORDER = 220;
 
 /** Name of the context contribution, unique in the global prompt layer. */
 const CONTEXT_NAME = 'prompt-lib:user-prompts';

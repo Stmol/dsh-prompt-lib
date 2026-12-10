@@ -23,7 +23,7 @@ Any bundle source works: the npm package, the [repository](https://github.com/St
 - **GUI:** Settings → Plugins → Add plugin, then `@stmol/dsh-prompt-lib`.
 - **CLI:** `dsh plugin add @stmol/dsh-prompt-lib`.
 
-Restart DSH after the first install; later edits reach the running app through HMR. There are no automatic updates: remove the plugin and add it again.
+Restart DSH after the first install; later edits reach the running app through HMR. There are no automatic updates: move to a newer release with **Update** on the plugin's card in Settings → Plugins, or remove the plugin and add it again.
 
 <details>
 <summary>Install from a local checkout</summary>
