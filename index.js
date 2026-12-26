@@ -34,11 +34,12 @@
  * next step, with no residue.
  *
  * `dsh-system-prompt` calls a contribution's text function with the assembly
- * context the agent loop built, and `dsh-agent` builds that context as
- * `{ agent, scope: agent }`, adding `signal` only when the run has one — so the
- * contribution can decide what to say from the agent it is being assembled for.
- * The provider below therefore reads `agent` through a defaulted argument
- * rather than assuming a context object is always passed.
+ * context. A step's assembly context carries the `session` being assembled for
+ * and, since `dsh-agent` augments that context, the live `agent` as well — so
+ * the contribution can decide what to say from the session it is being
+ * assembled for. The provider below reads `session` first, falls back to
+ * `agent.session` for callers that still supply only an agent, and defaults the
+ * whole argument rather than assuming a context object is always passed.
  *
  * The text is delivered through a prompt variable rather than inline because
  * runtime-context text is always interpolated and, unlike a section, a context
@@ -74,12 +75,12 @@ const inject = ['systemPrompt'];
  * Runtime-context placement. The repository's own contexts are the dynamic
  * per-session facts, ordered ascending: working directory (100), sandbox policy
  * (110), approval policy (115), subagent delegation (120), harness source (200),
- * web surface (210). User prompts are the same kind of fact and should have the
- * last word, so this sits after every order the installed runtime allocates.
- * `getContextOrder()` only accepts the host's own names, so an external
- * contribution has to spell the number out.
+ * web surface (210), plugin CLIs (220). User prompts are the same kind of fact
+ * and should have the last word, so this sits after every order the installed
+ * runtime allocates. `getContextOrder()` only accepts the host's own names, so
+ * an external contribution has to spell the number out.
  */
-const CONTEXT_ORDER = 220;
+const CONTEXT_ORDER = 230;
 
 /** Name of the context contribution, unique in the global prompt layer. */
 const CONTEXT_NAME = 'prompt-lib:user-prompts';
@@ -375,7 +376,10 @@ function apply(ctx, config) {
 	// assembly runs; both are registered as effects, which means they are
 	// disposed and re-registered together whenever the config changes shape.
 	ctx.effect(
-		() => ctx.systemPrompt.variable(VARIABLE, ({ agent } = {}) => renderPrompts(registry, config, agent?.session)),
+		() =>
+			ctx.systemPrompt.variable(VARIABLE, (context = {}) =>
+				renderPrompts(registry, config, context.session ?? context.agent?.session),
+			),
 		'dsh-prompt-lib: prompts variable',
 	);
 

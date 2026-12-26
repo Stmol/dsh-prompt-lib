@@ -200,15 +200,29 @@ test('a malformed library reads as empty instead of throwing', () => {
 	assert.equal(renderPrompts(registryOf(), broken, { id: 's' }), '');
 });
 
-test('the variable provider never answers undefined, even without an agent', () => {
+test('the variable provider never answers undefined, even without a session or agent', () => {
 	const calls = register(configOf({ prompts: [{ id: 'p1', title: 'Plain', text: 'body' }] }));
 	const provider = calls.variable[0][1];
 	// `interpolate` throws on an undefined variable value, which would fail the
 	// whole turn, so every path has to answer with a string.
-	for (const context of [{}, { agent: undefined }, { agent: { session: { id: 's1' } } }, undefined]) {
+	for (const context of [{}, { agent: undefined }, { session: { id: 's1' } }, undefined]) {
 		assert.equal(typeof provider(context), 'string');
 		assert.equal(provider(context), '');
 	}
+});
+
+test('the variable provider reads the assembly session, with agent.session as a fallback', () => {
+	const calls = register(configOf({ prompts: LIBRARY, selection: { s1: ['p1'] } }));
+	const provider = calls.variable[0][1];
+	const session = { id: 's1' };
+	assert.equal(provider({ session }), `${LEAD}\n\nAlways answer in English`);
+	// Older DSH releases supplied only `agent` in the assembly context.
+	assert.equal(provider({ agent: { session } }), `${LEAD}\n\nAlways answer in English`);
+	// When both are present, the session the assembly is actually for wins.
+	assert.equal(
+		provider({ session, agent: { session: { id: 'other' } } }),
+		`${LEAD}\n\nAlways answer in English`,
+	);
 });
 
 test('apply registers one variable and one context, never a system-prompt section', () => {
@@ -216,7 +230,7 @@ test('apply registers one variable and one context, never a system-prompt sectio
 	assert.deepEqual(calls.section, []);
 	assert.deepEqual(calls.variable.map(([name]) => name), ['prompt_lib_user_prompts']);
 	assert.deepEqual(calls.context, [
-		{ name: 'prompt-lib:user-prompts', order: 220, text: '{{prompt_lib_user_prompts}}' },
+		{ name: 'prompt-lib:user-prompts', order: 230, text: '{{prompt_lib_user_prompts}}' },
 	]);
 	// Both optional services are requested through `inject`, so a composition
 	// without them still loads.
